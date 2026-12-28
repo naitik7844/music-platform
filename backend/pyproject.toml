@@ -27,6 +27,10 @@ dev = [
 [tool.uv]
 package = false
 
+[tool.vercel]
+# Vercel's FastAPI preset loads this ASGI app as a single function (see docs/deployment.md).
+entrypoint = "app.main:app"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

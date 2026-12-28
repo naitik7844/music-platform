@@ -32,6 +32,9 @@ htmlcov/
 target/
 apps/desktop/src-tauri/gen/
 
+# Vercel CLI project links
+.vercel/
+
 # Environment and secrets
 .env
 .env.*

@@ -1,1 +1,11 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/naitik7844/music-platform/security/advisories/new
+    about: Report security problems privately. Do not open a public issue.
+  - name: Development guide
+    url: https://github.com/naitik7844/music-platform/blob/main/docs/development.md
+    about: Setup, commands, and troubleshooting before you file a bug.
+  - name: Licensing policy
+    url: https://github.com/naitik7844/music-platform/blob/main/docs/licensing-policy.md
+    about: Read this before proposing a music source or licence.

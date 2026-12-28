@@ -18,6 +18,10 @@ and Cargo are reported as optional.
 > **Windows note:** if `pnpm` is not recognised after a global install, add `%APPDATA%\npm` to your
 > `PATH` (PowerShell: `$env:PATH = "$env:APPDATA\npm;$env:PATH"`).
 
+The Phase 1 shell is also deployed: the web client at <https://music-platform-web-brown.vercel.app>
+and the API at <https://music-platform-api-roan.vercel.app>. See [deployment](deployment.md) for
+how the two Vercel projects are configured and redeployed.
+
 ## First-time setup
 
 ```bash
@@ -181,7 +185,7 @@ Ruff `B008` rule through the config.
 - Vitest runs in Node with no DOM environment. `playback-core` tests use deterministic random
   sources instead of relying on `Math.random`.
 - There is no end-to-end browser test yet. Phase 1 was manually checked by loading the web shell
-  against a running API.
+  against a running API, and the live deployment was checked against the deployed API.
 
 ## Environment variables
 

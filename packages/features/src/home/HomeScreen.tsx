@@ -62,7 +62,7 @@ const steps = [
   },
 ] as const;
 
-type RoadmapState = "building" | "next" | "queued";
+type RoadmapState = "live" | "next" | "queued";
 
 const roadmap: ReadonlyArray<{
   phase: string;
@@ -74,7 +74,7 @@ const roadmap: ReadonlyArray<{
     phase: "01",
     title: "Foundation",
     body: "Monorepo, API skeleton, three client shells, local infrastructure, and CI.",
-    state: "building",
+    state: "live",
   },
   {
     phase: "02",
@@ -103,13 +103,13 @@ const roadmap: ReadonlyArray<{
 ];
 
 const stateLabels: Record<RoadmapState, string> = {
-  building: "In build",
+  live: "Live",
   next: "Next",
   queued: "Queued",
 };
 
 const stateClasses: Record<RoadmapState, string> = {
-  building: "border-accent/50 bg-accent/10 text-accent",
+  live: "border-sage/50 bg-sage/10 text-sage",
   next: "border-moon/40 bg-moon/10 text-moon",
   queued: "border-line text-muted",
 };
@@ -144,7 +144,7 @@ function connectionCopy(state: ConnectionState): {
       tone: "offline",
       pill: "API offline",
       title: "Not reachable",
-      detail: "Start the backend on port 8000 to connect.",
+      detail: "The API did not answer. It may be restarting or unreachable.",
     };
   }
 
@@ -262,7 +262,7 @@ export function HomeScreen({ apiBaseUrl }: HomeScreenProps) {
               </div>
 
               <p className="mt-6 font-mono text-[0.62rem] uppercase tracking-[0.2em] text-muted">
-                Phase 01 · Foundation is in build
+                Phase 01 live · Phase 02 — Catalogue engine — is next
               </p>
             </div>
 

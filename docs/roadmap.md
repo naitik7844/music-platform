@@ -4,9 +4,9 @@ The platform is built in vertical phases. Each phase ends with working code, tes
 and an honest note of what was and was not verified. A phase does not start in earnest until the
 previous one meets its exit criteria.
 
-Statuses: **In build** · **Next** · **Queued** · **Done**
+Statuses: **Live** · **In build** · **Next** · **Queued** · **Done**
 
-## Phase 1 — Foundation (in build)
+## Phase 1 — Foundation (live)
 
 Establish the repository and prove the toolchain end to end.
 
@@ -23,6 +23,8 @@ Establish the repository and prove the toolchain end to end.
 - CI workflow, issue and pull request templates, architecture/development/licensing/roadmap docs,
   and ADRs.
 - Initial git commit.
+- First public deployment: web client and API on Vercel, source on GitHub (see
+  [deployment](deployment.md)).
 
 **Exit criteria**
 
@@ -32,6 +34,7 @@ Establish the repository and prove the toolchain end to end.
 - Known environment gaps (for example no Docker or Rust toolchain on a contributor’s machine) are
   recorded instead of being papered over; CI runs the corresponding checks.
 - The repository is committed with no secrets or generated artefacts.
+- The landing shell is publicly reachable and reports the live API as online.
 
 ## Phase 2 — Catalogue engine (next)
 

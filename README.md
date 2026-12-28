@@ -9,23 +9,37 @@ delivered through web, desktop, and mobile clients.
 > next phases. Nothing here contains mock catalogue data, and no feature is claimed before it is
 > tested.
 
+## Live now
+
+| What | URL |
+| --- | --- |
+| Web client | <https://music-platform-web-brown.vercel.app> |
+| API | <https://music-platform-api-roan.vercel.app> · [Swagger docs](https://music-platform-api-roan.vercel.app/docs) · [`/api/v1/health`](https://music-platform-api-roan.vercel.app/api/v1/health) |
+| Source | <https://github.com/naitik7844/music-platform> |
+
+The live instance serves the Phase 1 landing shell and reports the deployed API as online. Readiness
+(`/api/v1/health/ready`) correctly returns `503` with `database` and `redis` unavailable until those
+services are provisioned for the deployed API; the landing page only calls liveness. Hosting,
+environment variables, and redeploy steps are in [docs/deployment.md](docs/deployment.md).
+
 ## What exists today
 
 | Area | State |
 | --- | --- |
 | Monorepo (pnpm workspaces + `uv` backend) | Working |
-| FastAPI service: liveness, readiness, CORS, request IDs, RFC 9457-style problem errors, JSON logs | Working, covered by tests |
+| FastAPI service: liveness, readiness, CORS, request IDs, RFC 9457-style problem errors, JSON logs | Working, covered by tests; deployed on Vercel |
 | Shared API client (`@music-platform/api-client`) | Working, covered by tests |
 | Queue / shuffle / repeat logic (`@music-platform/playback-core`) | Working as pure functions, covered by tests |
 | Design tokens, shared React UI and feature packages | Working |
-| Web client (`apps/web`, Next.js 16) | Landing shell that reports live API status |
+| Web client (`apps/web`, Next.js 16) | Landing shell that reports live API status; deployed on Vercel |
 | Desktop UI host (`apps/desktop/ui`, static export) + Tauri 2 shell | UI host builds; the Tauri shell is scaffolded, not yet compiled in this environment |
 | Mobile shell (`apps/mobile`, Expo + React Native) | Landing shell that reports live API status |
 | Local infrastructure (`docker-compose.yml`: PostgreSQL, Redis, MinIO, Mailpit) | Defined; requires Docker to run |
 | CI, issue/PR templates, ADRs, licensing policy | In repository |
 
 Not yet built: catalogue, curator tools, authentication, playback, offline downloads, playlists,
-comments, reports, and deployment. See [docs/roadmap.md](docs/roadmap.md).
+comments, and reports. Managed PostgreSQL, Redis, and S3 for the deployed API are not provisioned
+yet. See [docs/roadmap.md](docs/roadmap.md).
 
 ## Principles
 
@@ -132,6 +146,7 @@ Errors use `application/problem+json` with a stable `code` and the request’s `
 
 - [Architecture](docs/architecture.md) — system shape, client strategy, API conventions, security.
 - [Development](docs/development.md) — local setup, commands, infrastructure, troubleshooting.
+- [Deployment](docs/deployment.md) — live URLs, Vercel projects, environment variables, redeploy steps.
 - [Licensing policy](docs/licensing-policy.md) — which licences are allowed and what evidence is required.
 - [Roadmap](docs/roadmap.md) — phases, deliverables, and exit criteria.
 - [Architecture decision records](docs/adr/) — the decisions behind the design.
