@@ -193,7 +193,8 @@ async def run_sandboxed(
     if os.name == "posix":
         spawn_kwargs["start_new_session"] = True
     elif os.name == "nt":
-        spawn_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+        # This constant exists only on Windows; getattr keeps POSIX type checks green.
+        spawn_kwargs["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
     proc = await asyncio.create_subprocess_exec(
         *command,
