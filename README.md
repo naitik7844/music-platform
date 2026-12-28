@@ -32,10 +32,10 @@ environment variables, and redeploy steps are in [docs/deployment.md](docs/deplo
 | Queue / shuffle / repeat logic (`@music-platform/playback-core`) | Working as pure functions, covered by tests |
 | Design tokens, shared React UI and feature packages | Working |
 | Web client (`apps/web`, Next.js 16) | Landing shell that reports live API status; deployed on Vercel |
-| Desktop UI host (`apps/desktop/ui`, static export) + Tauri 2 shell | UI host builds; the Tauri shell is scaffolded, not yet compiled in this environment |
+| Desktop UI host (`apps/desktop/ui`, static export) + Tauri 2 shell | UI host builds locally; the Tauri shell passes `cargo check` in Linux CI; a native window and installers have not been built yet |
 | Mobile shell (`apps/mobile`, Expo + React Native) | Landing shell that reports live API status |
 | Local infrastructure (`docker-compose.yml`: PostgreSQL, Redis, MinIO, Mailpit) | Defined; requires Docker to run |
-| CI, issue/PR templates, ADRs, licensing policy | In repository |
+| CI, issue/PR templates, ADRs, licensing policy | [CI](.github/workflows/ci.yml) runs JavaScript, Python, and Tauri `cargo check` jobs; templates and docs in repository |
 
 Not yet built: catalogue, curator tools, authentication, playback, offline downloads, playlists,
 comments, and reports. Managed PostgreSQL, Redis, and S3 for the deployed API are not provisioned

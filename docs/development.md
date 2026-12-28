@@ -120,8 +120,9 @@ stopped it returns `503` naming the unavailable dependency.
 ## Desktop shell (Tauri)
 
 The Rust shell in `apps/desktop/src-tauri` is a Tauri 2 scaffold that loads the static UI export.
-It has not been compiled in the environment where Phase 1 was assembled (no Rust toolchain); treat
-it as the first thing to verify on your machine.
+`cargo check` passes in GitHub Actions on Ubuntu (the `desktop-shell` job in
+`.github/workflows/ci.yml`). A native window, `tauri dev`, and release bundles have not been run
+yet, because the machine where Phase 1 was assembled has no Rust toolchain.
 
 Prerequisites on Windows: Rust (MSVC toolchain), Visual Studio Build Tools with the C++ workload,
 and WebView2 (preinstalled on current Windows). On Linux install WebKitGTK 4.1 and the usual Tauri

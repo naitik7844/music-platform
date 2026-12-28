@@ -136,9 +136,9 @@ Requests from other origins receive no `Access-Control-Allow-Origin` header.
   public URL.
 - Preview deployments are not in the API’s CORS allowlist and use the default `development`
   environment. Add an origin or a preview configuration before testing previews in a browser.
-- Docker Compose and `cargo check` for the Tauri shell have not been run on the original development
-  machine (no Docker or Rust installed there). GitHub Actions runs the `cargo check` job on every
-  push.
+- Docker Compose has not been run on the original development machine (no Docker installed there).
+  The Tauri shell passes `cargo check` in GitHub Actions on Ubuntu, but `tauri dev`, native windows,
+  and installers have not been built or smoke-tested on Windows or macOS.
 
 ## Related
 
