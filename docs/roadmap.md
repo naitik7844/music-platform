@@ -36,7 +36,7 @@ Establish the repository and prove the toolchain end to end.
 - The repository is committed with no secrets or generated artefacts.
 - The landing shell is publicly reachable and reports the live API as online.
 
-## Phase 2 — Catalogue engine (next)
+## Phase 2 — Catalogue engine (in build)
 
 Turn openly licensed audio into a trustworthy catalogue.
 
@@ -61,7 +61,42 @@ Turn openly licensed audio into a trustworthy catalogue.
 - Worker sandboxing and failure handling have automated tests.
 - Catalogue endpoints are covered by backend tests and documented in OpenAPI.
 
-## Phase 3 — Listening room (queued)
+**Delivery status (2026-12-28)**
+
+Implemented and verified locally and in CI:
+
+- Alembic migration `0001` (schema, licence/source seeds, database publish-gate trigger);
+  `alembic upgrade head` and `alembic check` pass.
+- Openverse adapter with terms review ([sources.md](sources.md)); Wikimedia Commons is the only
+  approved upstream; Jamendo and Freesound are explicitly not approved and are refused in code.
+- Allowlist in code plus licence gate, evidence snapshots with SHA-256 digests, and the publish
+  gate enforced at import, approve, in the worker, and by a PostgreSQL trigger.
+- Curator API (`/api/v1/curator/*`, bearer token) for search, import, inspection, approve, reject,
+  unpublish, retry, and job listing — documented in OpenAPI. A web UI for the desk is not built yet.
+- Import pipeline: provider re-fetch → licence gate → host-checked media fetch → checksum + S3
+  original → evidence snapshot → queued job.
+- Media worker (`python -m app.worker`): Postgres-claimed jobs with Redis wake-ups and DB sweep,
+  stale-job recovery, retries, stable failure codes, sandboxed FFmpeg HLS 64k/128k/256k AAC ladder,
+  waveform, AAC download copy, attribution sidecar, and derivatives manifest.
+- Public catalogue and media API: tracks, artists, releases, licences, search, pagination, HLS
+  playlists + presigned segment redirects, waveform, attribution sidecar, licence-gated download
+  manifest.
+- One real recording imported, processed, approved and published through the pipeline — see the
+  verified run record in [curation.md](curation.md).
+- Integration tests run against real PostgreSQL, Redis and FFmpeg locally and in GitHub Actions
+  service containers; unit tests cover the gate, adapter, fetcher, storage, slugs, and sandbox
+  command construction.
+
+Not yet verified or not yet built:
+
+- The live Vercel API has no managed PostgreSQL, Redis, or S3 attached, so the catalogue endpoints
+  return `503` there; the real import was demonstrated locally, not on the public deployment.
+- Worker OS-level network isolation (bubblewrap `FFMPEG_SANDBOX_PREFIX`) was not executed on the
+  Windows build machine; production mode refuses to start without it. `docker-compose.yml` is
+  likewise unverified locally (Docker was unavailable).
+- Curator Desk web UI (the API and Swagger docs are the interface for now).
+
+## Phase 3 — Listening room (next)
 
 Make the catalogue enjoyable and social on the web.
 

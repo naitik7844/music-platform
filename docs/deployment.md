@@ -1,9 +1,12 @@
 # Deployment
 
-The Phase 1 shell is deployed on [Vercel](https://vercel.com) from the public GitHub repository
-[naitik7844/music-platform](https://github.com/naitik7844/music-platform). GitHub Actions runs the
-quality checks defined in `.github/workflows/ci.yml`, and two Vercel projects in the
-`naitik-s-projects1` team serve the web client and the API.
+The Phase 1 shell and the Phase 2 API code are deployed on [Vercel](https://vercel.com) from the
+public GitHub repository [naitik7844/music-platform](https://github.com/naitik7844/music-platform).
+GitHub Actions runs the quality checks defined in `.github/workflows/ci.yml`, and two Vercel
+projects in the `naitik-s-projects1` team serve the web client and the API. The deployed API
+includes the catalogue, media, and curator routes in its OpenAPI schema, but no managed PostgreSQL,
+Redis, or S3 is attached yet, so only liveness and documentation respond successfully (see
+[Current limitations](#current-limitations)).
 
 ## Live endpoints
 
@@ -35,7 +38,15 @@ Production environment variables (Vercel project → Settings → Environment Va
 | --- | --- | --- |
 | `ENVIRONMENT` | `production` | Returned by `/api/v1/health` and shown by the web client. |
 | `CORS_ORIGINS` | `["https://music-platform-web-brown.vercel.app"]` | JSON array. Only the production web origin may call the API from a browser. |
-| `DATABASE_URL`, `REDIS_URL`, `S3_*` | not set | Defaults point at localhost, so readiness reports PostgreSQL and Redis as unavailable. Set managed service URLs before Phase 2 needs them. |
+| `DATABASE_URL`, `REDIS_URL`, `S3_*` | not set | Defaults point at localhost, so readiness reports PostgreSQL and Redis as unavailable and catalogue routes return `503 dependency_unavailable`. Set managed service URLs (and run `alembic upgrade head`, then create the private media bucket) before enabling the catalogue on the deployment. |
+| `CURATOR_API_TOKEN` | not set | Without it every `/api/v1/curator/*` route returns `503 curator_disabled`. Set a long random value as a Vercel secret to use the Curator API, and keep it out of the web client. |
+| `OPENVERSE_ACCESS_TOKEN` | optional | Registers curator requests with Openverse; see [sources.md](sources.md). |
+| `FFMPEG_*`, `WORKER_*`, `MEDIA_*` | not applicable | Used by the worker and import fetcher, which do not run on Vercel Functions. |
+
+The media worker is a long-running process (`python -m app.worker`) that needs FFmpeg and a
+sandbox wrapper such as bubblewrap; it must run on a container or VM host alongside the same
+PostgreSQL, Redis, and S3 the API uses. Vercel Functions cannot host it. See
+[curation.md](curation.md).
 
 Vercel environment variables are the source of truth for the deployed API. Do not put production
 secrets in `backend/.env` and expect them to deploy. A `.env.local` file created by the Vercel CLI
@@ -126,11 +137,18 @@ Requests from other origins receive no `Access-Control-Allow-Origin` header.
 
 ## Current limitations
 
-- The deployed API has no PostgreSQL or Redis attached, so `/api/v1/health/ready` returns `503` with
-  `{"status":"not_ready","checks":{"database":"unavailable","redis":"unavailable"}}`. That is the
-  honest state of Phase 1: no catalogue or other data exists yet.
-- Vercel Functions are stateless request handlers. The Phase 2 FFmpeg workers, queue consumers, and
-  scheduled jobs will need a long-running worker host (container or VM) rather than the API function.
+- The deployed API has no PostgreSQL, Redis, or S3 attached, so `/api/v1/health/ready` returns `503`
+  with `{"status":"not_ready","checks":{"database":"unavailable","redis":"unavailable"}}`, and the
+  Phase 2 catalogue, media, and curator endpoints return `503` because they need those services. The
+  Phase 2 pipeline was verified end to end locally against PostgreSQL, Redis, moto S3, and FFmpeg
+  (see [curation.md](curation.md)); the real import has not been run against the Vercel deployment.
+- Vercel Functions are stateless request handlers, so the media worker (`python -m app.worker`)
+  cannot run there; it needs a long-running container or VM host with FFmpeg and a sandbox wrapper.
+- The Phase 2 Curator Desk is API-only (`/api/v1/curator/*` and Swagger); there is no web UI yet.
+- Importing a real recording from Openverse on Vercel would also hit the function duration cap
+  (`backend/vercel.json` caps at 30 s) on large originals, because `POST /curator/imports`
+  downloads and stores the original synchronously. A production deployment should move the
+  download into the job queue or run the import from a longer-lived process.
 - Only the web client and API are deployed. The desktop shell and mobile apps are not packaged or
   published to app stores, and the desktop static-export UI host is served by Tauri rather than a
   public URL.

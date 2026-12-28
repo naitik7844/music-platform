@@ -60,6 +60,9 @@ services:
       "
     restart: "no"
 
+  # The media worker is not defined here on purpose: it needs the host FFmpeg binary (or a
+  # purpose-built image with FFmpeg and a sandbox wrapper). Run it from the host with
+  # `uv run --directory backend python -m app.worker`; see docs/curation.md.
   mailpit:
     image: axllent/mailpit:latest
     ports:

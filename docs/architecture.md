@@ -1,7 +1,7 @@
 # Architecture
 
-This document describes the system that Phase 1 establishes and the shape later phases will grow
-into. Sections marked **Planned** are design commitments, not implemented features.
+This document describes the system that Phases 1 and 2 establish and the shape later phases will
+grow into. Sections marked **Planned** are design commitments, not implemented features.
 
 ## Goals
 
@@ -27,21 +27,26 @@ into. Sections marked **Planned** are design commitments, not implemented featur
                                     ▼
                     ┌───────────────────────────────────────────────┐
                     │            FastAPI  (backend/)                │
-                    │  /api/v1 · sessions · catalogue · playlists   │
-                    │  signed media URLs · moderation               │
+                    │  /api/v1 · catalogue · media · curator desk   │
+                    │  (sessions · playlists · moderation: planned) │
                     └───────┬───────────────┬───────────────┬───────┘
                             │               │               │
                   ┌─────────▼─────┐ ┌───────▼──────┐ ┌──────▼────────┐
                   │  PostgreSQL   │ │    Redis     │ │ S3 / MinIO    │
                   │  source of    │ │ cache, rate  │ │ originals,    │
                   │  truth        │ │ limits, jobs │ │ HLS, artwork  │
-                  └───────────────┘ └───────▲──────┘ └──────▲────────┘
-                                            │               │
-                                  ┌─────────┴───────────────┴─────────┐
-                                  │   FFmpeg worker (Planned)         │
-                                  │   sandboxed · no egress · queue   │
-                                  └───────────────────────────────────┘
+                  └───────▲───────┘ └───────▲──────┘ └──────▲────────┘
+                          │  jobs / results │               │ derivatives
+                          │        ┌────────┴───────────────┴────────┐
+                          └────────┤   FFmpeg worker (backend/worker)  │
+                                   │   sandboxed · no egress · queue   │
+                                   └───────────────────────────────────┘
 ```
+
+The worker claims jobs from PostgreSQL, is woken quickly by a Redis list notification, and sweeps
+the database every poll so a lost notification only delays work. Media is only fetched by the API
+during import from approved upstream hosts; the worker has no network egress and reads/writes
+objects through the storage adapter.
 
 ## Repository structure
 
@@ -57,7 +62,7 @@ into. Sections marked **Planned** are design commitments, not implemented featur
 | `packages/ui` | Shared React DOM primitives, fonts, and Tailwind theme. |
 | `packages/features` | Shared React DOM feature screens (`HomeScreen` today, listening features later). |
 | `packages/config` | Shared TypeScript configurations. |
-| `backend` | FastAPI application, settings, infrastructure adapters, tests. |
+| `backend` | FastAPI application, settings, infrastructure adapters, catalogue engine, media worker, Alembic migrations, tests. |
 
 ## Client strategy
 
@@ -122,6 +127,62 @@ identical across platforms.
 - OpenAPI schema at `/api/v1/openapi.json`; Swagger UI at `/docs`; ReDoc at `/redoc`.
 - Breaking changes require a new version prefix; additive changes stay within `v1`.
 
+## Catalogue engine (Phase 2, implemented)
+
+### Modules
+
+| Module | Responsibility |
+| --- | --- |
+| `app/models/` | SQLAlchemy 2 models for `sources`, `source_records`, `artists`, `releases`, `tracks`, `licences`, `licence_evidence`, `media_assets`, `processing_jobs`, `curator_audit_events`. |
+| `alembic/versions/0001_catalogue_engine.py` | Schema, allowlist + source seeds, `tracks_publish_gate` trigger (`enforce_track_publish_gate()`). |
+| `app/catalogue/licences.py` | The licence allowlist in code (`LICENCE_ALLOWLIST`), upstream `(slug, version)` mapping, and the pure licence gate. |
+| `app/catalogue/sources.py` | Approved source register and upstream provider policies (landing/media hosts, download permission, terms URL). |
+| `app/catalogue/openverse.py` | `CuratorSourceAdapter` for Openverse search and single-record fetch. |
+| `app/catalogue/media_fetch.py` | Host-checked download of the original (HTTPS, approved hosts on every redirect hop, size cap, timeout). |
+| `app/catalogue/evidence.py` | Evidence snapshot construction, canonical JSON, SHA-256 digest, attribution text, changes notice. |
+| `app/catalogue/service.py` | Import, search, approve, reject, unpublish, retry use cases and evidence re-checks. |
+| `app/catalogue/queue.py` | Redis list transport (`enqueue_job`, `dequeue_job`) — a wake-up hint over PostgreSQL job rows. |
+| `app/api/v1/curator.py` | Curator Desk API (bearer token). |
+| `app/api/v1/catalogue.py` | Public read API: tracks, artists, releases, licences. |
+| `app/api/v1/media.py` | HLS playlists/segment redirects, waveform, attribution text, download manifest. |
+| `app/worker/` | Job runner, sandbox wrapper, FFmpeg pipeline (HLS ladder, waveform, download copy, sidecar). |
+
+### Licence gate and evidence
+
+The gate is a pure function evaluated in three places: at import (refusal means nothing is stored),
+at approve and inside the worker (re-evaluated against the stored snapshot and its digest), and in
+the database trigger on `tracks` (the last line of defence). Evidence snapshots are stored verbatim
+with a SHA-256 digest; approval must reference the same licence, carry a reviewer, and be backed by
+ready `hls_master`, `waveform`, `download`, and `attribution_sidecar` assets. The full rule list is
+in [curation.md](curation.md) and the policy in [licensing-policy.md](licensing-policy.md).
+
+### Import and processing
+
+`POST /api/v1/curator/imports` is synchronous up to queueing: the adapter re-fetches the record by
+id, the gate runs, the original is downloaded from approved hosts, checked for SHA-256 and stored in
+S3, and one transaction writes artist/release/track (`processing`), source record, passing evidence
+(not yet approved), the original asset, a queued job, and an audit event. A best-effort Redis push
+wakes a worker; the PostgreSQL row is the source of truth.
+
+The worker (`python -m app.worker [--once] [--max-jobs N]`) claims jobs with an atomic
+`UPDATE … WHERE status = 'queued' OR stale running RETURNING`, re-checks the gate, verifies the
+stored original's checksum, and runs FFmpeg only inside per-job temporary directories through the
+sandbox wrapper. It produces 64k/128k/256k AAC-LC HLS renditions (4-second segments) plus a
+hand-written master playlist, a 240-bucket waveform JSON, an AAC `.m4a` download copy tagged with
+licence and attribution, and `ATTRIBUTION.txt`. Derivatives are recorded as `media_assets` and the
+track moves to `in_review`. Permanent failures mark the job and track failed with a stable
+`error_code`; transient storage/I/O errors re-queue while attempts remain; stale running jobs are
+reclaimed by the database sweep. See [curation.md](curation.md#failure-handling).
+
+### Media delivery
+
+The bucket is private. HLS playlists are served from the API; `.ts` segments redirect (`302`) to
+short-lived presigned URLs, and only segment paths listed in the `hls_master` asset manifest are
+redirected. Waveform and attribution files are served by the API. `GET /tracks/{id}/download` returns
+a JSON manifest of presigned URLs only after re-checking the track is published, the licence permits
+downloads, the evidence has a passing gate decision matching the snapshot digest, and the snapshot
+allows downloads. Public track queries filter to `published` tracks.
+
 ## Shared packages
 
 ### `@music-platform/api-client`
@@ -151,13 +212,32 @@ real connection state — there is no simulated success path.
 
 ## Security model
 
-Implemented in Phase 1:
+Implemented in Phases 1 and 2:
 
 - Explicit CORS allowlist with credentials enabled only for listed origins.
 - Request ID validation (length and character allowlist) before trusting client input.
 - Generic 500 responses; internal error detail never leaves the process.
 - Secrets typed as `SecretStr` and excluded from `repr`.
 - The API client validates error payloads defensively and never evaluates API content as code.
+- **Curator API:** shared bearer token (`CURATOR_API_TOKEN`) compared in constant time with
+  `secrets.compare_digest`; routes return `503 curator_disabled` when unset and
+  `401 invalid_curator_token` with `WWW-Authenticate: Bearer` otherwise. Per-curator accounts and a
+  Curator Desk UI are planned.
+- **Media access:** private bucket; HLS segments are delivered only through short-lived presigned
+  URLs (`MEDIA_PRESIGN_TTL_SECONDS`, default 300 s) minted after checking the track is published;
+  playlists and sidecars are served by the API. The bucket is never public.
+- **Downloads:** licence-gated at request time by re-checking the licence, evidence decision, and
+  stored snapshot digest; the returned manifest expires with the presigned URLs.
+- **Import fetch:** only HTTPS URLs on approved upstream hosts, re-validated on every redirect hop,
+  with timeout and byte cap.
+- **Workers:** FFmpeg always runs as an argv vector (never a shell), in a fresh per-job directory,
+  with a scrubbed environment, its own process group, and a timeout that kills the process tree.
+  `FFMPEG_SANDBOX_PREFIX` prepends a wrapper such as bubblewrap with `--unshare-net`, and production
+  refuses to start the worker unless the prefix declares network isolation. Without a prefix (local
+  development) the worker is not OS-isolated — see the honest note in
+  [curation.md](curation.md#worker-sandbox).
+- **Publish integrity:** database trigger `tracks_publish_gate` rejects any `published` track that
+  lacks a passing, approved, digest-matching evidence row and four ready derivatives.
 
 Planned, with decisions recorded in ADRs:
 
@@ -165,31 +245,35 @@ Planned, with decisions recorded in ADRs:
   `HttpOnly`, `Secure`, `SameSite=Lax` cookie plus CSRF tokens; desktop stores its session token in
   Tauri Stronghold; mobile uses `expo-secure-store`. No JWTs in the browser. Email verification
   and password reset are part of Phase 3.
-- **Media access:** short-lived signed URLs or signed cookies for HLS segments; no public buckets.
-- **Downloads:** allowed only when the licence record grants it; offline files are stored in an
-  app-managed, encrypted cache. This is a licence and storage control, not DRM.
-- **Workers:** FFmpeg runs in a sandboxed process with no network egress, resource limits, and
-  inputs passed as files rather than shell strings.
 - **Community features:** rate limits in Redis, report queues, and moderator actions with audit
   logs.
 
-## Data model direction (Planned)
+## Data model
 
-Phase 2 introduces the first migrations. The core entities:
+Phase 2 (migration `0001`) implements the catalogue core:
 
 - `artists`, `releases`, `tracks` — catalogue metadata, with a stable internal ID independent of
-  provider IDs.
-- `sources` and `source_records` — approved providers, provider identifiers, and raw import
-  snapshots.
-- `licences` — allowlisted licence identifiers, URLs, and human-readable terms.
-- `licence_evidence` — per-track evidence: creator, source URL, retrieval timestamp, attribution
-  text, download permission, reviewer, and decision.
-- `media_assets` — original uploads, HLS renditions, waveforms, artwork, checksums, and processing
-  status.
-- `users`, `sessions`, `playlists`, `playlist_items`, `playlist_collaborators`, `likes`, `follows`,
-  `comments`, `reports`.
+  provider IDs; tracks carry status (`processing`, `in_review`, `published`, `unpublished`,
+  `rejected`, `processing_failed`) and `published_at`.
+- `sources` and `source_records` — approved providers, provider identifiers, raw import snapshots,
+  and reviewed provider terms (including the required Openverse notice).
+- `licences` — allowlisted licence identifiers, URLs, streaming/download permissions, and
+  human-readable terms (seeded by the migration).
+- `licence_evidence` — per-track evidence: creator, source URL, upstream provider, retrieval
+  timestamp, attribution text, download permission, the full snapshot + SHA-256 digest, gate
+  version, reviewer, decision (`passed`/`rejected`), approval actor/time, and notes.
+- `media_assets` — original, HLS master, waveform, download copy, attribution sidecar; kind,
+  storage key, content type, byte size, SHA-256, `status` (`pending`/`ready`/`failed`), and
+  JSONB metadata (for HLS: the derivative file manifest).
+- `processing_jobs` — queued/running/succeeded/failed jobs with attempts, error codes, and
+  timestamps.
+- `curator_audit_events` — actor, action, track, and JSONB details for every curator/worker action.
 
-A track cannot transition to `published` without a passing licence decision referencing evidence.
+Planned for Phase 3: `users`, `sessions`, `playlists`, `playlist_items`, `playlist_collaborators`,
+`likes`, `follows`, `comments`, `reports`.
+
+A track cannot transition to `published` without a passing licence decision referencing evidence;
+the migration enforces this with a trigger, not only in application code.
 
 ## Technology choices
 

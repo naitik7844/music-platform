@@ -9,7 +9,8 @@
 | Python | 3.12 | backend | `uv` downloads a managed 3.12 if your system Python is older. |
 | uv | recent | backend installs and checks | <https://docs.astral.sh/uv/> |
 | Git | any recent | version control | |
-| Docker + Compose | optional | PostgreSQL, Redis, MinIO, Mailpit | Not required for the Phase 1 skeleton or its tests. |
+| Docker + Compose | optional | PostgreSQL, Redis, MinIO, Mailpit | Not required for the API unit tests; the catalogue integration tests need PostgreSQL and Redis (Compose, CI service containers, or local installs). |
+| FFmpeg | optional | media worker and worker integration tests | `FFMPEG_BINARY` points at the binary. The Phase 2 run used FFmpeg 9.0.2 on Windows and CI installs the distro package. |
 | Rust (stable) + Tauri system libraries | optional | building the Tauri desktop shell | See [Desktop shell](#desktop-shell-tauri). |
 
 Run `pnpm doctor` to see what your machine has. Required tools exit non-zero when missing; Docker
@@ -51,6 +52,20 @@ uv run --directory backend uvicorn app.main:app --reload --port 8000
 Settings load from environment variables and a `.env` file. With `--directory backend` the working
 directory is `backend/`, so `../.env` (the repository root `.env`) and `backend/.env` are both
 read. Environment variables take precedence over `.env`.
+
+### Catalogue database and media worker (Phase 2)
+
+With PostgreSQL, Redis, and S3-compatible storage running (for example `docker compose up -d`):
+
+```bash
+uv run --directory backend alembic upgrade head        # migration 0001: schema, seeds, publish-gate trigger
+uv run --directory backend alembic check               # model/migration drift check
+uv run --directory backend python -m app.worker        # long-running worker (--once drains and exits)
+```
+
+The curator API (`/api/v1/curator/*`) is enabled when `CURATOR_API_TOKEN` is set. The full import →
+process → review → publish walkthrough, the failure codes, worker sandbox settings, and the
+Docker-free local stack used to verify Phase 2 live in the [curation runbook](curation.md).
 
 ### Web client — <http://localhost:3000>
 
@@ -183,10 +198,27 @@ Ruff `B008` rule through the config.
   depend on a developer `.env`. Starlette’s test client currently uses `httpx2` (see
   `[dependency-groups] dev` in `backend/pyproject.toml`).
 - `test_readiness_*` stubs `check_database` and `check_redis`; no services are contacted.
+- Pure unit tests always run: licence gate, Openverse adapter contract (recorded fixtures, no live
+  HTTP), media-fetch validation, slugs, storage, worker sandbox/command/waveform logic, policy
+  document register checks, OpenAPI schema, and curator auth.
+- Integration tests are opt-in through environment variables and are skipped when those are unset:
+
+  | Variable | Exercises |
+  | --- | --- |
+  | `TEST_DATABASE_URL` | Alembic `upgrade head`, catalogue API, publish-gate trigger, worker state |
+  | `TEST_REDIS_URL` | job notifications and sweeps (DB 15 is flushed per test) |
+  | `TEST_FFMPEG_BINARY` | real FFmpeg transcodes in the worker and full-pipeline tests |
+
+  They never call Openverse or Wikimedia: provider responses come from `tests/factories.py` and a
+  deterministic 4-second tone fixture, and object storage is an in-memory implementation. CI
+  provides PostgreSQL 17, Redis 7, and FFmpeg as service containers / packages, so the integration
+  suite runs on every push.
 - Vitest runs in Node with no DOM environment. `playback-core` tests use deterministic random
   sources instead of relying on `Math.random`.
 - There is no end-to-end browser test yet. Phase 1 was manually checked by loading the web shell
-  against a running API, and the live deployment was checked against the deployed API.
+  against a running API, and the live deployment was checked against the deployed API. The Phase 2
+  pipeline was checked manually end to end with a real recording against a local stack (see
+  [curation.md](curation.md)).
 
 ## Environment variables
 
@@ -202,11 +234,23 @@ Ruff `B008` rule through the config.
 | `S3_BUCKET_MEDIA` | backend, MinIO init | `music-platform-media` |
 | `S3_REGION` | backend | `us-east-1` |
 | `LOG_LEVEL` | backend | `INFO` |
+| `CURATOR_API_TOKEN` | curator API | empty — curator routes return `503 curator_disabled` |
+| `CURATOR_NAME` | audit trail actor name | `curator` |
+| `OPENVERSE_API_URL` / `OPENVERSE_ACCESS_TOKEN` | Openverse adapter | `https://api.openverse.org/v1` / empty (anonymous) |
+| `CURATOR_USER_AGENT` | provider requests | `music-platform-curator/0.2 (+https://github.com/naitik7844/music-platform)` |
+| `MEDIA_FETCH_TIMEOUT_SECONDS` / `MEDIA_FETCH_MAX_BYTES` | import media download | `60` / `157286400` |
+| `WORKER_QUEUE_NAME` | worker, import pipeline | `music-platform:media-jobs` |
+| `WORKER_MAX_ATTEMPTS` / `WORKER_STALE_JOB_SECONDS` / `WORKER_POLL_TIMEOUT_SECONDS` | worker | `2` / `900` / `5` |
+| `FFMPEG_BINARY` / `FFMPEG_TIMEOUT_SECONDS` | worker | `ffmpeg` / `300` |
+| `FFMPEG_SANDBOX_PREFIX` | worker | empty (not OS-isolated); required to contain `--unshare-net` or `--net=none` when `ENVIRONMENT=production` |
+| `MAX_AUDIO_DURATION_SECONDS` | worker | `3600` |
+| `MEDIA_PRESIGN_TTL_SECONDS` | media redirects, download manifest | `300` |
 | `NEXT_PUBLIC_API_URL` | web, desktop UI | `http://localhost:8000/api/v1` |
 | `EXPO_PUBLIC_API_URL` | mobile | `http://localhost:8000/api/v1` |
 
 `.env` files are git-ignored except `.env.example`. Never commit real credentials; production
-secrets belong in your platform’s secret manager.
+secrets belong in your platform’s secret manager. `S3_ENDPOINT_URL` may be left blank to use AWS S3
+(the default endpoint is MinIO at `http://localhost:9000`).
 
 ## Troubleshooting
 

@@ -63,10 +63,35 @@ records:
 - rate limits and credential requirements (stored as secrets, never in the database);
 - a named maintainer who reviewed the terms.
 
-The initial source list is chosen in Phase 2 and published in `docs/sources.md`. Candidate
-categories include public-domain archives with documented rights statements and provider APIs that
-explicitly expose Creative Commons licences. A provider’s blanket “royalty-free” claim is not
-enough by itself; the licence must be verifiable per work.
+The approved source register, including the terms review, lives in [sources.md](sources.md). As of
+Phase 2 the only approved source is **Openverse** (API <https://api.openverse.org/v1>) and the only
+approved upstream provider is **Wikimedia Commons** (`wikimedia_audio`). Jamendo, Freesound, and any
+other provider or direct website are **not approved** and are refused in code. A provider’s blanket
+“royalty-free” claim is not enough by itself; the licence must be verifiable per work, which is why
+curators confirm the upstream file page before approving a track.
+
+## How the policy is enforced (Phase 2)
+
+- **In code:** `LICENCE_ALLOWLIST` and the upstream mapping in `backend/app/catalogue/licences.py`
+  are the single source of truth for the gate function; the licence, source, and upstream registers
+  are in `backend/app/catalogue/sources.py`. A test checks that the allowlist table above and the
+  registers in `docs/sources.md` match the code.
+- **At import:** the gate runs on a freshly fetched provider record before anything is written; a
+  refusal is `422 licence_gate_failed` with `reasons`, and no track, evidence, or media is stored.
+- **At review and in the worker:** the stored evidence snapshot and its SHA-256 digest are
+  re-evaluated; approval requires a passing decision and ready HLS, waveform, download, and
+  attribution assets. A failure at approval records a rejected evidence row and blocks publication.
+- **In PostgreSQL:** a `BEFORE INSERT OR UPDATE` trigger on `tracks` refuses `status = 'published'`
+  unless the track has `published_at`, an allowlisted streaming licence, a passing evidence row for
+  the same licence with a non-blank approver, approval time, matching snapshot licence and digest,
+  the current gate version, complete attribution/URL fields, and four ready derivative assets.
+- **Downloads:** `GET /api/v1/tracks/{id}/download` re-checks publication, licence download
+  permission, the evidence decision and digest, and the snapshot’s download flag on every request.
+- **Changes and attribution:** derived download files carry creator, licence, attribution, source,
+  and a changes notice in their tags; every track provides an `ATTRIBUTION.txt` sidecar and the API
+  returns attribution, licence, provenance, and the evidence snapshot. Openverse’s required notice
+  (“Made using Openverse. Not endorsed or certified by Openverse.”) is stored with the source,
+  included in the sidecar and download manifest, and shown in the curator API.
 
 ## What curators must record
 
