@@ -94,7 +94,9 @@ pnpm dlx vercel@latest deploy --prod --yes --cwd backend
 ```
 
 The CLI deployments are manual. To deploy on every push to `main`, connect the GitHub repository to
-each Vercel project (Project → Settings → Git) and keep the Root Directory values above.
+each Vercel project (Project → Settings → Git) and keep the Root Directory values above. The Vercel
+GitHub app is not installed on the repository yet, so `vercel git connect` currently fails with
+“install the GitHub integration first” until it is installed from <https://github.com/apps/vercel>.
 
 ## Verifying a deployment
 
