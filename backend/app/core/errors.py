@@ -5,7 +5,8 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import OperationalError
+from redis.exceptions import RedisError
+from sqlalchemy.exc import SQLAlchemyError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
@@ -144,11 +145,22 @@ def register_exception_handlers(app: FastAPI) -> None:
             headers=dict(exc.headers or {}),
         )
 
-    @app.exception_handler(OperationalError)
-    async def handle_database_unavailable(request: Request, exc: OperationalError) -> JSONResponse:
+    @app.exception_handler(SQLAlchemyError)
+    @app.exception_handler(OSError)
+    @app.exception_handler(RedisError)
+    async def handle_dependency_unavailable(request: Request, exc: Exception) -> JSONResponse:
+        # asyncpg reports an unreachable server as a raw ConnectionRefusedError/OSError before
+        # SQLAlchemy wraps anything, so both database and socket-level connection failures map to
+        # the same problem response instead of a generic 500.
         logger.error(
-            "Database dependency is unavailable",
-            extra={"extra_fields": {"path": request.url.path, "method": request.method}},
+            "Dependency is unavailable",
+            extra={
+                "extra_fields": {
+                    "path": request.url.path,
+                    "method": request.method,
+                    "error": type(exc).__name__,
+                }
+            },
         )
         return problem_response(
             request=request,

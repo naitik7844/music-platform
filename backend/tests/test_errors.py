@@ -1,11 +1,15 @@
+from __future__ import annotations
+
 from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
+from sqlalchemy.exc import OperationalError
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.core.runtime import build_runtime
 from app.main import create_app
 
 
@@ -29,6 +33,10 @@ def error_client() -> Iterator[TestClient]:
     @app.get("/api/v1/test/unexpected")
     async def unexpected_route() -> None:
         raise RuntimeError("database password leaked here")
+
+    @app.get("/api/v1/test/database-error")
+    async def database_error_route() -> None:
+        raise OperationalError("SELECT 1", {}, ConnectionError("connection lost"))
 
     @app.post("/api/v1/test/echo")
     async def echo_route(payload: EchoPayload) -> dict[str, str]:
@@ -85,3 +93,56 @@ def test_unexpected_errors_do_not_leak_internal_details(error_client: TestClient
     assert body["detail"] == "An unexpected error occurred."
     assert "password" not in response.text.lower()
     assert body["request_id"] == "trace-me"
+
+
+def test_operational_error_returns_503_dependency_unavailable(
+    error_client: TestClient,
+) -> None:
+    response = error_client.get("/api/v1/test/database-error")
+
+    assert response.status_code == 503
+    assert response.headers["Retry-After"] == "30"
+    assert response.headers["content-type"].startswith("application/problem+json")
+    body = response.json()
+    assert body["code"] == "dependency_unavailable"
+    assert body["status"] == 503
+    assert body["request_id"] == response.headers["X-Request-ID"]
+
+
+def test_unreachable_database_returns_503_dependency_unavailable() -> None:
+    """asyncpg reports a refused connection as OSError; catalogue routes return 503, not 500."""
+
+    class _BrokenSession:
+        async def __aenter__(self) -> _BrokenSession:
+            return self
+
+        async def __aexit__(self, *exc_info: object) -> bool:
+            return False
+
+        async def execute(self, *args: object, **kwargs: object) -> None:
+            raise ConnectionRefusedError("database refused the connection")
+
+        async def scalar(self, *args: object, **kwargs: object) -> None:
+            raise ConnectionRefusedError("database refused the connection")
+
+        async def rollback(self) -> None:
+            return None
+
+    runtime = build_runtime(Settings(environment="test"))
+
+    def broken_factory() -> _BrokenSession:
+        return _BrokenSession()
+
+    runtime.db.session_factory = broken_factory  # type: ignore[assignment]
+    app = create_app(Settings(environment="test"), runtime=runtime)
+    with TestClient(app, raise_server_exceptions=False) as test_client:
+        response = test_client.get("/api/v1/tracks")
+
+    assert response.status_code == 503
+    assert response.headers["content-type"].startswith("application/problem+json")
+    assert response.headers["Retry-After"] == "30"
+    body = response.json()
+    assert body["code"] == "dependency_unavailable"
+    assert body["status"] == 503
+    assert body["request_id"] == response.headers["X-Request-ID"]
+    assert "refused" not in response.text.lower()
