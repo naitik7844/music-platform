@@ -6,8 +6,7 @@ from fastapi import APIRouter, Request, Response, status
 
 from app import __version__
 from app.core.config import Settings
-from app.core.db import check_database
-from app.core.redis import check_redis
+from app.core.runtime import Runtime
 from app.schemas.health import HealthResponse, ReadinessResponse
 
 router = APIRouter(prefix="/health", tags=["health"])
@@ -44,8 +43,11 @@ async def liveness(request: Request) -> HealthResponse:
     summary="Readiness check",
     responses={503: {"model": ReadinessResponse, "description": "A dependency is unavailable"}},
 )
-async def readiness(response: Response) -> ReadinessResponse:
-    database, redis = await asyncio.gather(_run_check(check_database), _run_check(check_redis))
+async def readiness(request: Request, response: Response) -> ReadinessResponse:
+    runtime: Runtime = request.app.state.runtime
+    database, redis = await asyncio.gather(
+        _run_check(runtime.check_database), _run_check(runtime.check_redis)
+    )
     checks: dict[str, ReadinessValue] = {"database": database, "redis": redis}
     ready = all(value == "ok" for value in checks.values())
 

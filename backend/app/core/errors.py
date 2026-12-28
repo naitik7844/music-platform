@@ -5,6 +5,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,7 @@ class AppError(Exception):
         title: str,
         detail: str,
         headers: dict[str, str] | None = None,
+        extra: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(detail)
         self.status_code = status_code
@@ -31,6 +33,7 @@ class AppError(Exception):
         self.title = title
         self.detail = detail
         self.headers = headers
+        self.extra = extra or {}
 
 
 def problem_response(
@@ -42,6 +45,7 @@ def problem_response(
     detail: str,
     field_errors: list[dict[str, str]] | None = None,
     headers: dict[str, str] | None = None,
+    extra: dict[str, Any] | None = None,
 ) -> JSONResponse:
     request_id: str | None = getattr(request.state, "request_id", None)
     body: dict[str, Any] = {
@@ -55,6 +59,9 @@ def problem_response(
         body["request_id"] = request_id
     if field_errors:
         body["field_errors"] = field_errors
+    if extra:
+        for key, value in extra.items():
+            body.setdefault(key, value)
 
     response_headers = dict(headers or {})
     if request_id is not None:
@@ -104,6 +111,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             title=exc.title,
             detail=exc.detail,
             headers=exc.headers,
+            extra=exc.extra,
         )
 
     @app.exception_handler(RequestValidationError)
@@ -134,6 +142,21 @@ def register_exception_handlers(app: FastAPI) -> None:
             title=title,
             detail=detail,
             headers=dict(exc.headers or {}),
+        )
+
+    @app.exception_handler(OperationalError)
+    async def handle_database_unavailable(request: Request, exc: OperationalError) -> JSONResponse:
+        logger.error(
+            "Database dependency is unavailable",
+            extra={"extra_fields": {"path": request.url.path, "method": request.method}},
+        )
+        return problem_response(
+            request=request,
+            status_code=503,
+            code="dependency_unavailable",
+            title="Service unavailable",
+            detail="A required data store is unavailable. Try again shortly.",
+            headers={"Retry-After": "30"},
         )
 
     @app.exception_handler(Exception)

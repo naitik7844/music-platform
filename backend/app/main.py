@@ -7,22 +7,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import __version__
 from app.api.v1 import api_router
 from app.core.config import Settings, get_settings
-from app.core.db import dispose_database
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestIDMiddleware
-from app.core.redis import close_redis
+from app.core.runtime import Runtime, build_runtime
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, *, runtime: Runtime | None = None) -> FastAPI:
     settings = settings or get_settings()
+    runtime = runtime or build_runtime(settings)
     configure_logging(settings.log_level)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
-        await dispose_database()
-        await close_redis()
+        await runtime.aclose()
 
     app = FastAPI(
         title=settings.app_name,
@@ -34,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.state.runtime = runtime
 
     app.add_middleware(
         CORSMiddleware,
@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
     app.add_middleware(RequestIDMiddleware)
 

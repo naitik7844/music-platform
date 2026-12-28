@@ -1,30 +1,34 @@
-from functools import lru_cache
-
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
-
-from app.core.config import get_settings
-
-
-@lru_cache
-def get_engine() -> AsyncEngine:
-    return create_async_engine(get_settings().database_url, pool_pre_ping=True)
-
-
-def get_session_factory() -> async_sessionmaker:
-    return async_sessionmaker(get_engine(), expire_on_commit=False)
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+from sqlalchemy.pool import NullPool
 
 
-async def check_database() -> bool:
-    try:
-        async with get_engine().connect() as connection:
-            await connection.execute(text("SELECT 1"))
-    except Exception:
-        return False
-    return True
+class Database:
+    """Owns the async engine and session factory for one application instance."""
 
+    def __init__(
+        self, url: str, *, pool_pre_ping: bool = True, use_null_pool: bool = False
+    ) -> None:
+        kwargs: dict[str, object] = {"pool_pre_ping": pool_pre_ping}
+        if use_null_pool:
+            kwargs["poolclass"] = NullPool
+        self.engine: AsyncEngine = create_async_engine(url, **kwargs)
+        self.session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
+            self.engine, expire_on_commit=False
+        )
 
-async def dispose_database() -> None:
-    if get_engine.cache_info().currsize:
-        await get_engine().dispose()
-        get_engine.cache_clear()
+    async def check(self) -> bool:
+        try:
+            async with self.engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
+        except Exception:
+            return False
+        return True
+
+    async def dispose(self) -> None:
+        await self.engine.dispose()

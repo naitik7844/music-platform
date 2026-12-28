@@ -1,9 +1,8 @@
-import pytest
 from fastapi.testclient import TestClient
 
 from app import __version__
-from app.api.v1 import health
 from app.core.config import Settings
+from app.core.runtime import build_runtime
 from app.main import create_app
 
 
@@ -72,16 +71,15 @@ def test_cors_rejects_unknown_origins(client: TestClient) -> None:
     assert response.headers.get("access-control-allow-origin") is None
 
 
-def test_readiness_reports_ready_when_dependencies_respond(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_readiness_reports_ready_when_dependencies_respond() -> None:
     async def ok() -> bool:
         return True
 
-    monkeypatch.setattr(health, "check_database", ok)
-    monkeypatch.setattr(health, "check_redis", ok)
+    runtime = build_runtime(Settings(environment="test"))
+    runtime.check_database = ok  # type: ignore[method-assign]
+    runtime.check_redis = ok  # type: ignore[method-assign]
 
-    app = create_app(Settings(environment="test"))
+    app = create_app(Settings(environment="test"), runtime=runtime)
     with TestClient(app) as test_client:
         response = test_client.get("/api/v1/health/ready")
 
@@ -92,19 +90,18 @@ def test_readiness_reports_ready_when_dependencies_respond(
     }
 
 
-def test_readiness_reports_unavailable_dependencies(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_readiness_reports_unavailable_dependencies() -> None:
     async def ok() -> bool:
         return True
 
     async def down() -> bool:
         return False
 
-    monkeypatch.setattr(health, "check_database", ok)
-    monkeypatch.setattr(health, "check_redis", down)
+    runtime = build_runtime(Settings(environment="test"))
+    runtime.check_database = ok  # type: ignore[method-assign]
+    runtime.check_redis = down  # type: ignore[method-assign]
 
-    app = create_app(Settings(environment="test"))
+    app = create_app(Settings(environment="test"), runtime=runtime)
     with TestClient(app) as test_client:
         response = test_client.get("/api/v1/health/ready")
 
