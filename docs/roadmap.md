@@ -36,7 +36,7 @@ Establish the repository and prove the toolchain end to end.
 - The repository is committed with no secrets or generated artefacts.
 - The landing shell is publicly reachable and reports the live API as online.
 
-## Phase 2 — Catalogue engine (in build)
+## Phase 2 — Catalogue engine (done locally and in CI; not yet hosted)
 
 Turn openly licensed audio into a trustworthy catalogue.
 
@@ -84,8 +84,9 @@ Implemented and verified locally and in CI:
 - One real recording imported, processed, approved and published through the pipeline — see the
   verified run record in [curation.md](curation.md).
 - Integration tests run against real PostgreSQL, Redis and FFmpeg locally and in GitHub Actions
-  service containers; unit tests cover the gate, adapter, fetcher, storage, slugs, and sandbox
-  command construction.
+  service containers: CI run `52244248045` passed on Ubuntu with PostgreSQL 17, Redis 7 and the
+  distro FFmpeg (231 passed in 21 s), and the same 231 pass locally on Windows. Unit tests cover
+  the gate, adapter, fetcher, storage, slugs, and sandbox command construction.
 
 Not yet verified or not yet built:
 
