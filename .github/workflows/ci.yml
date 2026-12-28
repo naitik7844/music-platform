@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  javascript:
+    name: JavaScript · lint, types, tests, builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build web and desktop UI
+        run: pnpm build
+
+      - name: Export mobile Android bundle
+        run: pnpm --filter @music-platform/mobile exec expo export --platform android --output-dir dist
+
+      - name: Upload desktop UI export
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-ui-dist
+          path: apps/desktop/ui/out
+          retention-days: 1
+          if-no-files-found: error
+
+  python:
+    name: Python · lint, types, tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run --frozen ruff check .
+
+      - name: Format check
+        run: uv run --frozen ruff format --check .
+
+      - name: Typecheck
+        run: uv run --frozen mypy app
+
+      - name: Tests
+        run: uv run --frozen pytest
+
+  desktop-shell:
+    name: Desktop shell · cargo check
+    runs-on: ubuntu-22.04
+    needs: javascript
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            build-essential curl file libayatana-appindicator3-dev librsvg2-dev \
+            libssl-dev libwebkit2gtk-4.1-dev libxdo-dev patchelf wget
+
+      - name: Download desktop UI export
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-ui-dist
+          path: apps/desktop/ui/out
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - name: Check the Tauri shell
+        run: cargo check --manifest-path apps/desktop/src-tauri/Cargo.toml

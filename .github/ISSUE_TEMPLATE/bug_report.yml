@@ -1,0 +1,83 @@
+name: Bug report
+description: Report something that is broken or behaves unexpectedly.
+title: "bug: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. Please search existing issues first, and
+        never include secrets, tokens, or other people's personal data.
+
+        Security vulnerabilities must **not** be reported here — follow SECURITY.md instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the problem.
+      placeholder: When I open the web home page with the API running, the status pill still says "API offline" after 30 seconds.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include commands, URLs, and any relevant configuration.
+      placeholder: |
+        1. Run `uv run --directory backend uvicorn app.main:app --port 8000`
+        2. Run `pnpm dev:web`
+        3. Open http://localhost:3000
+        4. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - API / backend
+        - Web client
+        - Desktop UI host
+        - Desktop shell (Tauri / Rust)
+        - Mobile client (Expo)
+        - Shared packages
+        - Local infrastructure (Docker Compose)
+        - CI, tooling, or docs
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, browser or device, Node.js and pnpm versions, Python and uv versions, and whether Docker/Rust are installed.
+      placeholder: Windows 11, Chrome 143, Node 24.13, pnpm 12.31, Python 3.12, uv 0.11, no Docker, no Rust
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs, screenshots, or request IDs
+      description: Paste relevant terminal output, browser console errors, or the `X-Request-ID` response header. Remove secrets first.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I removed secrets, tokens, and personal data from everything above.
+          required: true
+        - label: This is not a security vulnerability (I will follow SECURITY.md for those).
+          required: true

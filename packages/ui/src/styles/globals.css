@@ -1,0 +1,79 @@
+@import "tailwindcss";
+@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/manrope";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@music-platform/design-tokens/tokens.css";
+
+@source "../**/*.{ts,tsx}";
+@source "../../../features/src/**/*.{ts,tsx}";
+
+@theme inline {
+  --color-ink: var(--mp-color-ink);
+  --color-surface: var(--mp-color-surface);
+  --color-surface-raised: var(--mp-color-surface-raised);
+  --color-line: var(--mp-color-line);
+  --color-paper: var(--mp-color-paper);
+  --color-muted: var(--mp-color-muted);
+  --color-accent: var(--mp-color-accent);
+  --color-accent-strong: var(--mp-color-accent-strong);
+  --color-accent-ink: var(--mp-color-accent-ink);
+  --color-moon: var(--mp-color-moon);
+  --color-sage: var(--mp-color-sage);
+  --color-danger: var(--mp-color-danger);
+
+  --font-display: var(--mp-font-display);
+  --font-sans: var(--mp-font-sans);
+  --font-mono: var(--mp-font-mono);
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-ink font-sans text-paper antialiased;
+  }
+
+  ::selection {
+    background: var(--mp-color-accent);
+    color: var(--mp-color-accent-ink);
+  }
+}
+
+@layer utilities {
+  .blueprint-grid {
+    background-image:
+      linear-gradient(to right, rgb(242 237 227 / 0.035) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(242 237 227 / 0.035) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+
+  .vinyl-grooves {
+    background:
+      radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.07), transparent 34%),
+      repeating-radial-gradient(circle at center, #121419 0 1.5px, #090a0c 1.5px 4px);
+  }
+}
+
+@keyframes mp-disc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.mp-disc-spin {
+  animation: mp-disc-spin var(--mp-motion-disc) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .mp-disc-spin {
+    animation: none;
+  }
+}

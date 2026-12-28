@@ -1,0 +1,37 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Music Platform",
+  "version": "0.1.0",
+  "identifier": "app.musicplatform.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm --dir ui dev",
+    "devUrl": "http://localhost:3001",
+    "beforeBuildCommand": "pnpm --dir ui build",
+    "frontendDist": "../ui/out"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Music Platform",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "resizable": true,
+        "fullscreen": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://localhost:8000 http://localhost:3001 ws://localhost:3001"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Music",
+    "shortDescription": "A listening room for openly licensed music.",
+    "longDescription": "Music Platform is an open-source desktop streaming app for Creative Commons and public-domain music."
+  }
+}

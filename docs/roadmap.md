@@ -1,0 +1,138 @@
+# Roadmap
+
+The platform is built in vertical phases. Each phase ends with working code, tests, updated docs,
+and an honest note of what was and was not verified. A phase does not start in earnest until the
+previous one meets its exit criteria.
+
+Statuses: **In build** · **Next** · **Queued** · **Done**
+
+## Phase 1 — Foundation (in build)
+
+Establish the repository and prove the toolchain end to end.
+
+- pnpm + `uv` monorepo with shared TypeScript config and design tokens.
+- FastAPI service: settings, structured JSON logs, request IDs, CORS allowlist, problem+json
+  errors, and liveness/readiness endpoints with tests.
+- Shared `api-client` (typed fetch, problem parsing, health/readiness) with tests.
+- Shared `playback-core` queue state machine with tests.
+- Shared UI primitives and the landing screen, rendered by the web client (Next.js) and the
+  desktop static-export UI host.
+- Expo / React Native mobile shell sharing tokens, API client, and design language.
+- Tauri 2 Rust shell consuming the static UI export.
+- Docker Compose definitions for PostgreSQL, Redis, MinIO, and Mailpit.
+- CI workflow, issue and pull request templates, architecture/development/licensing/roadmap docs,
+  and ADRs.
+- Initial git commit.
+
+**Exit criteria**
+
+- `pnpm check` passes locally (lint, typecheck, unit tests, Ruff, mypy, pytest, web and desktop UI
+  production builds).
+- The web and desktop UI shells display live API status against a running backend.
+- Known environment gaps (for example no Docker or Rust toolchain on a contributor’s machine) are
+  recorded instead of being papered over; CI runs the corresponding checks.
+- The repository is committed with no secrets or generated artefacts.
+
+## Phase 2 — Catalogue engine (next)
+
+Turn openly licensed audio into a trustworthy catalogue.
+
+- PostgreSQL schema and Alembic migrations for artists, releases, tracks, sources, licences,
+  evidence, and media assets.
+- Source adapter interface plus the first approved provider integration and its terms review
+  (`docs/sources.md`).
+- Licence allowlist in code, licence gate service, and evidence snapshots.
+- Curator Desk: search a provider, review metadata and licence evidence, start an import, approve
+  or reject, inspect processing status.
+- Import pipeline: fetch original → checksum and store in S3 → licence gate → queue processing job.
+- Sandboxed FFmpeg worker with no network egress: transcode to HLS (AAC), generate waveform and
+  downloadable derivative, store manifests, report failures.
+- Public catalogue read API: tracks, artists, releases, licence details, pagination, search.
+- Seed/import runbook and fixture media with known licences for tests.
+
+**Exit criteria**
+
+- At least one real, openly licensed recording is imported through the pipeline and published with
+  complete licence evidence visible through the API.
+- Publishing is impossible without a passing licence decision; a test proves the gate blocks it.
+- Worker sandboxing and failure handling have automated tests.
+- Catalogue endpoints are covered by backend tests and documented in OpenAPI.
+
+## Phase 3 — Listening room (queued)
+
+Make the catalogue enjoyable and social on the web.
+
+- Accounts: registration, login, email verification, password reset (Mailpit in development),
+  opaque server-side sessions with CSRF protection for the web client.
+- Catalogue browsing: home, search, artist, release, and track pages with licence and attribution
+  details always reachable.
+- Playback: HLS streaming with a persistent player, media session controls, queue, shuffle, and
+  repeat driven by `@music-platform/playback-core`.
+- Library: likes, follows, playlists (private and public), and recently played.
+- Synced progress across sessions via the API.
+- Community baseline: comments on releases/tracks, reporting for content and rights concerns, and a
+  moderator queue with audit logging.
+- Web UI built in `@music-platform/features` so the desktop host inherits it.
+
+**Exit criteria**
+
+- A listener can register, verify, sign in, browse, stream a real track, build a playlist, like
+  and follow, comment, and report content.
+- Licence and attribution are visible on track surfaces and in the API responses.
+- Session, CSRF, rate-limit, and authorization tests pass; no JWT is stored in the browser.
+- Accessibility baseline: keyboard-operable player, visible focus, labelled controls, reduced
+  motion respected.
+
+## Phase 4 — Everywhere (queued)
+
+Bring the experience to desktop and mobile, including offline listening.
+
+- Desktop: session storage in Tauri Stronghold, signed packaging and updates, native window and
+  media-key integration.
+- Mobile: native playback with background controls, sign-in with SecureStore, catalogue browsing,
+  library and playlists.
+- Licence-gated offline downloads on desktop and mobile (never web): manifest check, encrypted
+  app-managed storage, playback from the local cache, revocation/expiry handling, and a visible
+  licence note alongside downloaded tracks.
+- Collaborative playlists with invitations, roles, and conflict-safe reordering.
+- Push notifications (mobile) for collaboration invites, comments, and moderation outcomes.
+
+**Exit criteria**
+
+- Signed desktop builds and installable mobile builds are produced by CI or a documented release
+  process, and smoke-tested on real devices.
+- Downloads are offered only for tracks whose recorded licence allows them; a test proves
+  disallowed tracks cannot be downloaded.
+- Offline playback works without a network connection and reports storage use and removal cleanly.
+
+## Phase 5 — Public release (queued)
+
+Open the doors responsibly.
+
+- Deployment artefacts: container images for the API and worker, reverse proxy/TLS guidance,
+  managed PostgreSQL/Redis/S3 configuration, migrations on deploy, backups and restore drills.
+- Observability: metrics, dashboards for playback and processing, error tracking, log retention.
+- Security review: dependency scanning, secret handling, rate limits, abuse cases, and a
+  third-party assessment if resources allow.
+- Legal review of the licensing policy and source agreements.
+- Documentation pass, accessibility audit, performance budgets, and contributor onboarding.
+- First tagged release (`v1.0.0`) with release notes and a public instance.
+
+**Exit criteria**
+
+- A public instance serves real, fully attributed openly licensed music.
+- Restore and incident runbooks are tested.
+- Known issues and limitations are published in the release notes.
+
+## Post-MVP ideas
+
+Not commitments; ordered roughly by expected value:
+
+- Editorial collections and curator profiles.
+- Gapless playback, crossfade, and volume normalisation (ReplayGain).
+- Playlist import/export with licence and attribution metadata.
+- Embeddable player for partner sites.
+- More approved sources and bulk curation tooling.
+- Personal recommendations built from transparent, local signals.
+- Localisation and right-to-left layout support.
+- API tokens and a documented public API for third-party clients.

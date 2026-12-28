@@ -1,0 +1,43 @@
+{
+  "name": "music-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source streaming platform for openly licensed music.",
+  "license": "MIT",
+  "packageManager": "pnpm@12.31.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @music-platform/web dev",
+    "dev:desktop:ui": "pnpm --filter @music-platform/desktop-ui dev",
+    "dev:mobile": "pnpm --filter @music-platform/mobile start",
+    "build": "pnpm --filter @music-platform/web build && pnpm --filter @music-platform/desktop-ui build",
+    "build:web": "pnpm --filter @music-platform/web build",
+    "build:desktop:ui": "pnpm --filter @music-platform/desktop-ui build",
+    "build:mobile:android": "pnpm --filter @music-platform/mobile exec expo export --platform android --output-dir dist",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "lint:backend": "uv run --directory backend ruff check . && uv run --directory backend ruff format --check .",
+    "typecheck:backend": "uv run --directory backend mypy app",
+    "test:backend": "uv run --directory backend pytest",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm lint:backend && pnpm typecheck:backend && pnpm test:backend && pnpm build",
+    "doctor": "node scripts/doctor.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "^58.0.4",
+    "eslint-config-next": "^16.5.3",
+    "globals": "^16.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.56.0",
+    "vitest": "^5.1.2"
+  }
+}

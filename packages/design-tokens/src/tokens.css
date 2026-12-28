@@ -1,0 +1,30 @@
+:root {
+  --mp-color-ink: #0c0d10;
+  --mp-color-surface: #13151a;
+  --mp-color-surface-raised: #1a1d24;
+  --mp-color-line: #2a2e38;
+  --mp-color-paper: #f2ede3;
+  --mp-color-muted: #9ca1ae;
+  --mp-color-accent: #7c96ff;
+  --mp-color-accent-strong: #9db0ff;
+  --mp-color-accent-ink: #0a102e;
+  --mp-color-moon: #e7c27a;
+  --mp-color-sage: #8fb8a8;
+  --mp-color-danger: #f08a7a;
+
+  --mp-font-display: "Fraunces Variable", "Iowan Old Style", Georgia, serif;
+  --mp-font-sans: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+  --mp-font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;
+
+  --mp-radius-sm: 0.5rem;
+  --mp-radius-md: 0.875rem;
+  --mp-radius-lg: 1.25rem;
+  --mp-radius-xl: 2rem;
+  --mp-radius-pill: 999px;
+
+  --mp-motion-fast: 150ms;
+  --mp-motion-base: 240ms;
+  --mp-motion-slow: 400ms;
+  --mp-motion-disc: 90s;
+  --mp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

@@ -1,0 +1,7 @@
+packages:
+  - "apps/*"
+  - "apps/desktop/ui"
+  - "packages/*"
+minimumReleaseAgeExclude:
+  - "@fontsource-variable/fraunces@6.0.1"
+  - "@fontsource/ibm-plex-mono@6.0.1"

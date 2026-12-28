@@ -1,0 +1,68 @@
+name: Feature request
+description: Propose a new capability or an improvement to an existing one.
+title: "feat: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping shape Music Platform. Check the roadmap in `docs/roadmap.md` and search
+        existing issues first. Proposals that touch music sources, uploads, or licences must respect
+        `docs/licensing-policy.md`; opening an issue is not approval to import a source.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or opportunity
+      description: What problem does a listener, curator, or maintainer have today? Who is affected?
+      placeholder: Listeners cannot see which tracks are available offline before downloading them.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour you would like. Note which clients (web, desktop, mobile) and API areas are involved.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - API / backend
+        - Web client
+        - Desktop client
+        - Mobile client
+        - Shared packages
+        - Catalogue and curation
+        - Licensing and attribution
+        - Community and moderation
+        - Documentation and contributor experience
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches, workarounds, or existing products you have in mind.
+    validations:
+      required: false
+  - type: textarea
+    id: licensing
+    attributes:
+      label: Licensing, privacy, or security considerations
+      description: Does this affect licence metadata, download permissions, personal data, authentication, media delivery, or moderation? If none, say so.
+      placeholder: Requires download manifests to re-check licence permission at request time.
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and the roadmap for duplicates.
+          required: true
+        - label: I understand this project uses curated, openly licensed music only and has no artist self-upload.
+          required: true
